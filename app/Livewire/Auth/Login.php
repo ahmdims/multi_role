@@ -41,6 +41,10 @@ class Login extends Component
         }
 
         session()->regenerate();
+
+        // Mirip siakad-id: set active role ke role dengan level tertinggi setelah login
+        $user->switchActiveRole($user->getHighestRole());
+
         $this->redirect(route('dashboard'), navigate: true);
     }
 

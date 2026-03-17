@@ -84,12 +84,12 @@
             <tbody class="bg-white divide-y divide-gray-200">
                 @forelse($users as $user)
                     @php
-                        $userRole = $user->roles->first()?->name ?? '';
-                        $userLevel = \App\Helpers\RoleHierarchy::getLevel($userRole);
+                        $userHighestLevel = $user->roles->max('level') ?? 0;
                     @endphp
                     <tr>
                         <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
-                            {{ $loop->iteration + ($users->currentPage() - 1) * $users->perPage() }}</td>
+                            {{ $loop->iteration + ($users->currentPage() - 1) * $users->perPage() }}
+                        </td>
                         <td class="px-6 py-4 whitespace-nowrap">
                             <div class="flex items-center">
                                 <div class="h-8 w-8 rounded-full bg-indigo-100 flex items-center justify-center mr-3">
@@ -103,22 +103,22 @@
                         <td class="px-6 py-4 whitespace-nowrap">
                             @foreach($user->roles as $role)
                                 <span class="inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium capitalize
-                                    @if($role->name === 'admin') bg-red-100 text-red-800
-                                    @elseif($role->name === 'dosen') bg-green-100 text-green-800
-                                    @elseif($role->name === 'mahasiswa') bg-blue-100 text-blue-800
-                                    @else bg-yellow-100 text-yellow-800
-                                    @endif">
+                                            @if($role->name === 'admin') bg-red-100 text-red-800
+                                            @elseif($role->name === 'dosen') bg-green-100 text-green-800
+                                            @elseif($role->name === 'mahasiswa') bg-blue-100 text-blue-800
+                                            @else bg-yellow-100 text-yellow-800
+                                            @endif">
                                     {{ $role->name }}
                                 </span>
                             @endforeach
                         </td>
                         <td class="px-6 py-4 whitespace-nowrap">
-                            <span class="text-xs text-gray-400">Lv.{{ $userLevel }}</span>
+                            <span class="text-xs text-gray-400">Lv.{{ $userHighestLevel }}</span>
                         </td>
                         <td class="px-6 py-4 whitespace-nowrap">
                             <button wire:click="toggleActive({{ $user->id }})"
                                 class="inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium cursor-pointer
-                                        {{ $user->is_active ? 'bg-green-100 text-green-800' : 'bg-gray-100 text-gray-500' }}">
+                                            {{ $user->is_active ? 'bg-green-100 text-green-800' : 'bg-gray-100 text-gray-500' }}">
                                 {{ $user->is_active ? 'Aktif' : 'Nonaktif' }}
                             </button>
                         </td>
@@ -185,20 +185,29 @@
                                 @error('password') <p class="mt-1 text-xs text-red-600">{{ $message }}</p> @enderror
                             </div>
                             <div>
-                                <label class="block text-sm font-medium text-gray-700">
+                                <label class="block text-sm font-medium text-gray-700 mb-1">
                                     Role
-                                    <span class="text-xs text-gray-400 font-normal ml-1">(hanya role di bawah level
-                                        Anda)</span>
+                                    <span class="text-xs text-gray-400 font-normal ml-1">(bisa pilih lebih dari satu; hanya
+                                        role di bawah level Anda)</span>
                                 </label>
-                                <select wire:model="selectedRole"
-                                    class="mt-1 block w-full rounded-md border border-gray-300 px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none focus:ring-1 focus:ring-indigo-500">
-                                    <option value="">Pilih Role</option>
-                                    @foreach($roles as $role)
-                                        @php $lvl = \App\Helpers\RoleHierarchy::getLevel($role->name); @endphp
-                                        <option value="{{ $role->name }}">{{ ucfirst($role->name) }} (Lv.{{ $lvl }})</option>
-                                    @endforeach
-                                </select>
-                                @error('selectedRole') <p class="mt-1 text-xs text-red-600">{{ $message }}</p> @enderror
+                                @if($roles->isEmpty())
+                                    <p class="text-sm text-red-500">Tidak ada role yang dapat Anda tetapkan.</p>
+                                @else
+                                    <div class="grid grid-cols-2 gap-2 mt-1">
+                                        @foreach($roles as $role)
+                                            @php $lvl = \App\Helpers\RoleHierarchy::getLevel($role->name); @endphp
+                                            <label
+                                                class="flex items-center gap-2 p-2 rounded-md border border-gray-200 hover:bg-indigo-50 cursor-pointer
+                                                                      {{ in_array($role->name, $selectedRoles) ? 'border-indigo-400 bg-indigo-50' : '' }}">
+                                                <input type="checkbox" wire:model="selectedRoles" value="{{ $role->name }}"
+                                                    class="h-4 w-4 text-indigo-600 border-gray-300 rounded">
+                                                <span class="text-sm text-gray-800 capitalize">{{ $role->name }}</span>
+                                                <span class="ml-auto text-xs text-gray-400">Lv.{{ $lvl }}</span>
+                                            </label>
+                                        @endforeach
+                                    </div>
+                                @endif
+                                @error('selectedRoles') <p class="mt-1 text-xs text-red-600">{{ $message }}</p> @enderror
                             </div>
                             <div class="flex items-center">
                                 <input wire:model="isActive" type="checkbox" id="isActive"
@@ -250,5 +259,3 @@
         </div>
     @endif
 </div>
-class="inline-flex items-center rounded-md bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-700">
-+ Tambah Pengguna

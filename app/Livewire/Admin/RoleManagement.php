@@ -48,7 +48,7 @@ class RoleManagement extends Component
     public function edit(int $id): void
     {
         $role = Role::with('permissions')->findOrFail($id);
-        $currentRole = auth()->user()->getRoleNames()->first() ?? '';
+        $currentRole = auth()->user()->activeRoleName();
 
         if (!RoleHierarchy::canManage($currentRole, $role->name) && $role->name !== 'admin') {
             session()->flash('error', 'Anda tidak dapat mengubah role dengan level yang sama atau lebih tinggi dari Anda.');
@@ -66,7 +66,7 @@ class RoleManagement extends Component
     {
         $this->validate();
 
-        $currentRole = auth()->user()->getRoleNames()->first() ?? '';
+        $currentRole = auth()->user()->activeRoleName();
 
         if ($this->editingId) {
             $role = Role::findOrFail($this->editingId);
@@ -96,7 +96,7 @@ class RoleManagement extends Component
     {
         // Quick-edit level langsung dari tabel (tanpa buka modal)
         $role = Role::findOrFail($id);
-        $currentRole = auth()->user()->getRoleNames()->first() ?? '';
+        $currentRole = auth()->user()->activeRoleName();
 
         if (!in_array($currentRole, ['admin'])) {
             session()->flash('error', 'Hanya Admin yang dapat mengubah level role.');
@@ -122,7 +122,7 @@ class RoleManagement extends Component
             return;
         }
 
-        $currentRole = auth()->user()->getRoleNames()->first() ?? '';
+        $currentRole = auth()->user()->activeRoleName();
 
         if (!RoleHierarchy::canManage($currentRole, $role->name)) {
             session()->flash('error', 'Anda tidak dapat menghapus role dengan level yang sama atau lebih tinggi dari Anda.');
@@ -136,7 +136,7 @@ class RoleManagement extends Component
 
     public function render()
     {
-        $currentRole = auth()->user()->getRoleNames()->first() ?? '';
+        $currentRole = auth()->user()->activeRoleName();
         $myLevel = RoleHierarchy::getLevel($currentRole);
 
         return view('livewire.admin.role-management', [

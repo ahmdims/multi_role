@@ -13,7 +13,7 @@ class Index extends Component
     public function mount(): void
     {
         $user = Auth::user();
-        $this->roleName = $user->getRoleNames()->first() ?? 'guest';
+        $this->roleName = $user->activeRoleName();
         $this->stats = $this->loadStats();
     }
 

@@ -22,12 +22,17 @@ class CheckRole
             return redirect()->route('login')->with('error', 'Akun Anda tidak aktif. Hubungi administrator.');
         }
 
+        // Cek berdasarkan active role (session), bukan seluruh role milik user
+        // Mirip pola siakad-id: cek session('user.id_role')
+        $activeRole = $user->activeRoleName();
+
         foreach ($roles as $role) {
-            if ($user->hasRole($role)) {
+            if ($activeRole === $role) {
                 return $next($request);
             }
         }
 
-        abort(403, 'Anda tidak memiliki akses ke halaman ini.');
+        // Fallback: jika tidak ada role aktif cocok, abort 403
+        abort(403, 'Anda tidak memiliki akses ke halaman ini. Role aktif: ' . ($activeRole ?: 'tidak ada'));
     }
 }

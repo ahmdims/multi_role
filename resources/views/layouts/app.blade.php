@@ -28,19 +28,21 @@
                                     Dashboard
                                 </a>
 
-                                @hasrole('admin|operator')
-                                <a href="{{ route('users.index') }}"
-                                    class="{{ request()->routeIs('users.*') ? 'bg-indigo-700 text-white' : 'text-indigo-200 hover:bg-indigo-500 hover:text-white' }} rounded-md px-3 py-2 text-sm font-medium">
-                                    Pengguna
-                                </a>
-                                @endhasrole
+                                @php $activeRole = auth()->user()->activeRoleName(); @endphp
 
-                                @hasrole('admin')
-                                <a href="{{ route('admin.roles') }}"
-                                    class="{{ request()->routeIs('admin.roles') ? 'bg-indigo-700 text-white' : 'text-indigo-200 hover:bg-indigo-500 hover:text-white' }} rounded-md px-3 py-2 text-sm font-medium">
-                                    Role & Izin
-                                </a>
-                                @endhasrole
+                                @if(in_array($activeRole, ['admin', 'operator']))
+                                    <a href="{{ route('users.index') }}"
+                                        class="{{ request()->routeIs('users.*') ? 'bg-indigo-700 text-white' : 'text-indigo-200 hover:bg-indigo-500 hover:text-white' }} rounded-md px-3 py-2 text-sm font-medium">
+                                        Pengguna
+                                    </a>
+                                @endif
+
+                                @if($activeRole === 'admin')
+                                    <a href="{{ route('admin.roles') }}"
+                                        class="{{ request()->routeIs('admin.roles') ? 'bg-indigo-700 text-white' : 'text-indigo-200 hover:bg-indigo-500 hover:text-white' }} rounded-md px-3 py-2 text-sm font-medium">
+                                        Role & Izin
+                                    </a>
+                                @endif
                             </div>
                         </div>
                     </div>
@@ -48,10 +50,14 @@
                     {{-- User dropdown --}}
                     <div class="hidden md:block">
                         <div class="ml-4 flex items-center md:ml-6 space-x-4">
+                            {{-- Role Switcher (tampil jika user punya >1 role) --}}
+                            @livewire('auth.switch-role')
+
                             <div class="text-right">
                                 <p class="text-white text-sm font-medium">{{ auth()->user()->name }}</p>
                                 <p class="text-indigo-200 text-xs capitalize">
-                                    {{ auth()->user()->getRoleNames()->first() ?? '-' }}</p>
+                                    {{ auth()->user()->activeRoleName() ?: '-' }}
+                                </p>
                             </div>
                             <a href="{{ route('profile') }}" class="text-indigo-200 hover:text-white text-sm">Profil</a>
                             <form method="POST" action="{{ route('logout') }}" class="inline">

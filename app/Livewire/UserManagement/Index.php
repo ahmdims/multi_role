@@ -27,7 +27,8 @@ class Index extends Component
     public string $name = '';
     public string $email = '';
     public string $password = '';
-    public string $selectedRole = '';
+    /** @var array<string> Roles yang dipilih untuk user; mendukung multi-role */
+    public array $selectedRoles = [];
     public bool $isActive = true;
 
     protected function rules(): array
@@ -41,7 +42,8 @@ class Index extends Component
             'name' => 'required|string|max:255',
             'email' => $emailRule,
             'password' => $passwordRule,
-            'selectedRole' => 'required|exists:roles,name',
+            'selectedRoles' => 'required|array|min:1',
+            'selectedRoles.*' => 'exists:roles,name',
             'isActive' => 'boolean',
         ];
     }
@@ -52,7 +54,8 @@ class Index extends Component
         'email.unique' => 'Email sudah digunakan.',
         'password.required' => 'Password wajib diisi.',
         'password.min' => 'Password minimal 8 karakter.',
-        'selectedRole.required' => 'Role wajib dipilih.',
+        'selectedRoles.required' => 'Minimal satu role harus dipilih.',
+        'selectedRoles.min' => 'Minimal satu role harus dipilih.',
     ];
 
     // -------------------------------------------------------------------------
@@ -61,7 +64,7 @@ class Index extends Component
 
     private function currentUserRole(): string
     {
-        return auth()->user()->getRoleNames()->first() ?? '';
+        return auth()->user()->activeRoleName();
     }
 
     private function manageableRoles(): array
@@ -75,7 +78,9 @@ class Index extends Component
      */
     private function canManageUser(User $user): bool
     {
-        $targetRole = $user->getRoleNames()->first() ?? '';
+        // Gunakan highest role target user (bukan active role session-nya),
+        // agar admin tidak bisa mengelola user yang punya role lebih tinggi.
+        $targetRole = $user->getHighestRole();
         return RoleHierarchy::canManage($this->currentUserRole(), $targetRole);
     }
 
@@ -104,7 +109,8 @@ class Index extends Component
             return;
         }
 
-        $this->reset(['editingId', 'name', 'email', 'password', 'selectedRole', 'isActive']);
+        $this->reset(['editingId', 'name', 'email', 'password', 'selectedRoles', 'isActive']);
+        $this->selectedRoles = [];
         $this->isActive = true;
         $this->showModal = true;
     }
@@ -122,7 +128,8 @@ class Index extends Component
         $this->editingId = $user->id;
         $this->name = $user->name;
         $this->email = $user->email;
-        $this->selectedRole = $user->getRoleNames()->first() ?? '';
+        // Muat SEMUA role yang dimiliki user (multi-role support)
+        $this->selectedRoles = $user->roles->pluck('name')->toArray();
         $this->isActive = $user->is_active;
         $this->password = '';
         $this->showModal = true;
@@ -133,19 +140,21 @@ class Index extends Component
         $this->validate();
 
         $currentRole = $this->currentUserRole();
-        $assignedRole = $this->selectedRole;
+        $assignedRoles = $this->selectedRoles;
 
         // Cegah penetapan role yang setara atau lebih tinggi dari pengelola
-        if (!RoleHierarchy::canManage($currentRole, $assignedRole)) {
-            $this->addError(
-                'selectedRole',
-                sprintf(
-                    'Anda tidak dapat menetapkan role "%s". Anda hanya boleh menetapkan role dengan level di bawah Anda (%s).',
-                    $assignedRole,
-                    RoleHierarchy::getLevelLabel($currentRole)
-                )
-            );
-            return;
+        foreach ($assignedRoles as $assignedRole) {
+            if (!RoleHierarchy::canManage($currentRole, $assignedRole)) {
+                $this->addError(
+                    'selectedRoles',
+                    sprintf(
+                        'Anda tidak dapat menetapkan role "%s". Anda hanya boleh menetapkan role dengan level di bawah Anda (%s).',
+                        $assignedRole,
+                        RoleHierarchy::getLevelLabel($currentRole)
+                    )
+                );
+                return;
+            }
         }
 
         if ($this->editingId) {
@@ -168,7 +177,7 @@ class Index extends Component
                 $user->update(['password' => Hash::make($this->password)]);
             }
 
-            $user->syncRoles([$assignedRole]);
+            $user->syncRoles($assignedRoles);
             session()->flash('success', 'Pengguna berhasil diperbarui.');
         } else {
             $user = User::create([
@@ -177,12 +186,13 @@ class Index extends Component
                 'password' => Hash::make($this->password),
                 'is_active' => $this->isActive,
             ]);
-            $user->assignRole($assignedRole);
+            $user->syncRoles($assignedRoles);
             session()->flash('success', 'Pengguna berhasil ditambahkan.');
         }
 
         $this->showModal = false;
-        $this->reset(['editingId', 'name', 'email', 'password', 'selectedRole']);
+        $this->reset(['editingId', 'name', 'email', 'password', 'selectedRoles']);
+        $this->selectedRoles = [];
     }
 
     public function confirmDelete(int $id): void
@@ -237,12 +247,22 @@ class Index extends Component
     public function render()
     {
         $lowerRoles = $this->manageableRoles();
+        $myLevel = RoleHierarchy::getLevel($this->currentUserRole());
 
-        // Hanya tampilkan pengguna dengan role LEBIH RENDAH dari pengelola
+        // Role dengan level >= level pengelola — user yang punya salah satu ini
+        // TIDAK boleh ditampilkan (multi-role safety check)
+        $higherOrEqualRoles = \Spatie\Permission\Models\Role::where('level', '>=', $myLevel)
+            ->pluck('name')
+            ->toArray();
+
+        // Tampilkan user yang:
+        // 1. Memiliki setidaknya satu role yang boleh dikelola (di bawah level kita)
+        // 2. Tidak memiliki satupun role dengan level >= level kita
         $users = User::with('roles')
             ->when(
                 !empty($lowerRoles),
-                fn($q) => $q->whereHas('roles', fn($r) => $r->whereIn('name', $lowerRoles)),
+                fn($q) => $q->whereHas('roles', fn($r) => $r->whereIn('name', $lowerRoles))
+                    ->whereDoesntHave('roles', fn($r) => $r->whereIn('name', $higherOrEqualRoles)),
                 fn($q) => $q->whereNull('id') // tidak ada role di bawah → daftar kosong
             )
             ->when($this->search, fn($q) => $q->where(

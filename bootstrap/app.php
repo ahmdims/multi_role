@@ -11,6 +11,11 @@ return Application::configure(basePath: dirname(__DIR__))
         health: '/up',
     )
     ->withMiddleware(function (Middleware $middleware): void {
+        // InjectActiveRole berjalan di seluruh web routes — menjaga session active_role_name tetap valid
+        $middleware->web(append: [
+            \App\Http\Middleware\InjectActiveRole::class,
+        ]);
+
         $middleware->alias([
             'role' => \App\Http\Middleware\CheckRole::class,
             'guest' => \App\Http\Middleware\RedirectIfAuthenticated::class,

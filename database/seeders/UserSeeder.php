@@ -10,30 +10,38 @@ class UserSeeder extends Seeder
 {
     public function run(): void
     {
+        // Single-role users
         $users = [
             [
                 'name' => 'Administrator',
                 'email' => 'admin@example.com',
                 'password' => Hash::make('password'),
-                'role' => 'admin',
-            ],
-            [
-                'name' => 'Dr. Budi Santoso',
-                'email' => 'dosen@example.com',
-                'password' => Hash::make('password'),
-                'role' => 'dosen',
-            ],
-            [
-                'name' => 'Andi Mahasiswa',
-                'email' => 'mahasiswa@example.com',
-                'password' => Hash::make('password'),
-                'role' => 'mahasiswa',
+                'roles' => ['admin'],
             ],
             [
                 'name' => 'Siti Operator',
                 'email' => 'operator@example.com',
                 'password' => Hash::make('password'),
-                'role' => 'operator',
+                'roles' => ['operator'],
+            ],
+            [
+                'name' => 'Dr. Budi Santoso',
+                'email' => 'dosen@example.com',
+                'password' => Hash::make('password'),
+                'roles' => ['dosen'],
+            ],
+            [
+                'name' => 'Andi Mahasiswa',
+                'email' => 'mahasiswa@example.com',
+                'password' => Hash::make('password'),
+                'roles' => ['mahasiswa'],
+            ],
+            // Multi-role user: dosen yang juga terdaftar sebagai mahasiswa (S3)
+            [
+                'name' => 'Dr. Candra Multirole',
+                'email' => 'multirole@example.com',
+                'password' => Hash::make('password'),
+                'roles' => ['dosen', 'mahasiswa'],
             ],
         ];
 
@@ -46,7 +54,8 @@ class UserSeeder extends Seeder
                     'is_active' => true,
                 ]
             );
-            $user->assignRole($data['role']);
+            // syncRoles agar tidak duplikat saat re-seed
+            $user->syncRoles($data['roles']);
         }
     }
 }
