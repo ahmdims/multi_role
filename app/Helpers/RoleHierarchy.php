@@ -2,45 +2,78 @@
 
 namespace App\Helpers;
 
+use Illuminate\Support\Facades\Cache;
+use Spatie\Permission\Models\Role;
+
 /**
- * Role Hierarchy
+ * RoleHierarchy
  *
- * Terinspirasi dari struktur institusional siakad-id (Modules/Gate/Models/Role.php):
- *   - Level 5: Admin Perguruan Tinggi (admin_perguruan_tinggi)  → setara ROLE_ADMINPT
- *   - Level 4: Pimpinan / Operator tingkat PT                   → setara ROLE_REKTOR / admin operasional
- *   - Level 3: Pimpinan Fakultas / Unit Head                    → setara ROLE_DEKAN, ROLE_KAPRODI
- *   - Level 2: Tenaga Pengajar                                  → setara ROLE_DOSEN
- *   - Level 1: Mahasiswa                                        → pengguna akhir
+ * Hierarki role sepenuhnya diambil dari kolom `level` pada tabel `roles`.
+ * Semakin tinggi nilai `level`, semakin tinggi otoritas role tersebut.
  *
- * Aturan: pengguna hanya boleh melakukan CRUD terhadap pengguna dengan level
- * LEBIH RENDAH dari level-nya sendiri (tidak boleh pada level sama/lebih tinggi).
+ * Keuntungan pendekatan DB-driven:
+ *  - Super Admin dapat mengubah level langsung dari UI tanpa deploy ulang.
+ *  - Penambahan role baru cukup set nilai `level` yang sesuai.
+ *  - Tidak ada magic number tersebar di kode.
+ *
+ * Cache di-invalidate otomatis setiap kali ada perubahan level (lihat clearCache()).
  */
 class RoleHierarchy
 {
-    /**
-     * Level hierarki role — semakin tinggi angka, semakin tinggi otoritas.
-     * Dapat diperluas dengan role baru tanpa mengubah logika inti.
-     */
-    const LEVELS = [
-        'admin' => 5,   // Admin Perguruan Tinggi — akses penuh
-        'operator' => 4,   // Operator / Staff Admin PT
-        'dosen' => 3,   // Tenaga Pengajar / Kaprodi
-        'mahasiswa' => 1,   // Mahasiswa / Pengguna akhir
-    ];
+    private const CACHE_KEY = 'role_hierarchy_levels';
+    private const CACHE_TTL = 300; // detik (5 menit)
+
+    // -------------------------------------------------------------------------
+    // Cache helpers
+    // -------------------------------------------------------------------------
 
     /**
-     * Ambil level numerik sebuah role.
-     * Role tidak dikenal → level 0 (tidak bisa dikelola oleh siapapun kecuali admin).
+     * Ambil semua role beserta levelnya dari cache / DB.
+     * Format: ['admin' => 100, 'operator' => 75, ...]
+     *
+     * @return array<string, int>
      */
-    public static function getLevel(string $role): int
+    public static function all(): array
     {
-        return self::LEVELS[$role] ?? 0;
+        return Cache::remember(self::CACHE_KEY, self::CACHE_TTL, function () {
+            return Role::pluck('level', 'name')->toArray();
+        });
     }
 
     /**
-     * Ambil semua nama role yang levelnya LEBIH RENDAH dari $managerRole.
+     * Hapus cache hierarki. Dipanggil setelah level diubah melalui UI.
+     */
+    public static function clearCache(): void
+    {
+        Cache::forget(self::CACHE_KEY);
+    }
+
+    // -------------------------------------------------------------------------
+    // Query helpers
+    // -------------------------------------------------------------------------
+
+    /**
+     * Ambil level numerik sebuah role.
+     * Role tidak dikenal → 0.
+     */
+    public static function getLevel(string $roleName): int
+    {
+        return self::all()[$roleName] ?? 0;
+    }
+
+    /**
+     * Periksa apakah $managerRole boleh mengelola $targetRole.
+     * Syarat: level manager LEBIH TINGGI dari level target.
+     */
+    public static function canManage(string $managerRole, string $targetRole): bool
+    {
+        return self::getLevel($managerRole) > self::getLevel($targetRole);
+    }
+
+    /**
+     * Ambil nama-nama role yang levelnya LEBIH RENDAH dari $managerRole.
      *
-     * @return array<string> nama-nama role yang bisa dikelola
+     * @return array<string>
      */
     public static function getLowerRoles(string $managerRole): array
     {
@@ -50,43 +83,34 @@ class RoleHierarchy
         }
 
         return array_keys(
-            array_filter(self::LEVELS, fn(int $level) => $level < $myLevel)
+            array_filter(self::all(), fn(int $level) => $level < $myLevel)
         );
     }
 
     /**
-     * Periksa apakah $managerRole boleh mengelola $targetRole.
-     * Manager hanya boleh mengelola role dengan level LEBIH RENDAH.
-     */
-    public static function canManage(string $managerRole, string $targetRole): bool
-    {
-        return self::getLevel($managerRole) > self::getLevel($targetRole);
-    }
-
-    /**
-     * Mendapatkan label hierarki yang human-readable untuk ditampilkan di UI.
-     */
-    public static function getLevelLabel(string $role): string
-    {
-        $level = self::getLevel($role);
-        return match (true) {
-            $level >= 5 => 'Level 5 — Admin Perguruan Tinggi',
-            $level >= 4 => 'Level 4 — Operator / Staff',
-            $level >= 3 => 'Level 3 — Tenaga Pengajar',
-            $level >= 1 => 'Level 1 — Mahasiswa',
-            default => 'Level 0 — Tidak Terdefinisi',
-        };
-    }
-
-    /**
-     * Mendapatkan semua role beserta level-nya (sorted dari tertinggi ke terendah).
+     * Semua role diurutkan dari level tertinggi ke terendah.
      *
      * @return array<string, int>
      */
     public static function getAllSorted(): array
     {
-        $levels = self::LEVELS;
+        $levels = self::all();
         arsort($levels);
         return $levels;
     }
+
+    /**
+     * Label singkat human-readable untuk level numerik (dipakai di UI).
+     * Tidak ada hardcode per role — hanya bracket angka.
+     */
+    public static function getLevelLabel(string $roleName): string
+    {
+        $level = self::getLevel($roleName);
+        $name = ucfirst($roleName);
+
+        return $level > 0
+            ? "Level {$level} — {$name}"
+            : "Level 0 — Tidak Terdefinisi";
+    }
 }
+
