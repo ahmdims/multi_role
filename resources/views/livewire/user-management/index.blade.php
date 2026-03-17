@@ -1,17 +1,16 @@
-<div class="px-4 sm:px-0">
+<div class="kt-container-fluid pb-7.5">
     {{-- Header --}}
-    <div class="mb-6 flex items-center justify-between">
+    <div class="mb-7 flex items-center justify-between">
         <div>
-            <h1 class="text-2xl font-bold text-gray-900">Manajemen Pengguna</h1>
-            <p class="text-sm text-gray-500 mt-1">
+            <h1 class="text-xl font-semibold text-mono">Manajemen Pengguna</h1>
+            <p class="text-sm text-muted-foreground mt-1">
                 Kelola pengguna sistem &mdash;
-                <span class="font-medium text-indigo-600">{{ $myLevelLabel }}</span>
+                <span class="font-medium text-primary">{{ $myLevelLabel }}</span>
             </p>
         </div>
         @can('user.create')
-            <button wire:click="create"
-                class="inline-flex items-center rounded-md bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-700">
-                + Tambah Pengguna
+            <button wire:click="create" class="kt-btn kt-btn-primary">
+                <i class="ki-filled ki-plus"></i> Tambah Pengguna
             </button>
         @endcan
     </div>
@@ -103,11 +102,11 @@
                         <td class="px-6 py-4 whitespace-nowrap">
                             @foreach($user->roles as $role)
                                 <span class="inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium capitalize
-                                            @if($role->name === 'admin') bg-red-100 text-red-800
-                                            @elseif($role->name === 'dosen') bg-green-100 text-green-800
-                                            @elseif($role->name === 'mahasiswa') bg-blue-100 text-blue-800
-                                            @else bg-yellow-100 text-yellow-800
-                                            @endif">
+                                                    @if($role->name === 'admin') bg-red-100 text-red-800
+                                                    @elseif($role->name === 'dosen') bg-green-100 text-green-800
+                                                    @elseif($role->name === 'mahasiswa') bg-blue-100 text-blue-800
+                                                    @else bg-yellow-100 text-yellow-800
+                                                    @endif">
                                     {{ $role->name }}
                                 </span>
                             @endforeach
@@ -118,7 +117,7 @@
                         <td class="px-6 py-4 whitespace-nowrap">
                             <button wire:click="toggleActive({{ $user->id }})"
                                 class="inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium cursor-pointer
-                                            {{ $user->is_active ? 'bg-green-100 text-green-800' : 'bg-gray-100 text-gray-500' }}">
+                                                {{ $user->is_active ? 'bg-green-100 text-green-800' : 'bg-gray-100 text-gray-500' }}">
                                 {{ $user->is_active ? 'Aktif' : 'Nonaktif' }}
                             </button>
                         </td>
@@ -198,7 +197,7 @@
                                             @php $lvl = \App\Helpers\RoleHierarchy::getLevel($role->name); @endphp
                                             <label
                                                 class="flex items-center gap-2 p-2 rounded-md border border-gray-200 hover:bg-indigo-50 cursor-pointer
-                                                                      {{ in_array($role->name, $selectedRoles) ? 'border-indigo-400 bg-indigo-50' : '' }}">
+                                                                                  {{ in_array($role->name, $selectedRoles) ? 'border-indigo-400 bg-indigo-50' : '' }}">
                                                 <input type="checkbox" wire:model="selectedRoles" value="{{ $role->name }}"
                                                     class="h-4 w-4 text-indigo-600 border-gray-300 rounded">
                                                 <span class="text-sm text-gray-800 capitalize">{{ $role->name }}</span>

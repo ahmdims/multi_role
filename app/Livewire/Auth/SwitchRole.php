@@ -23,7 +23,7 @@ class SwitchRole extends Component
         $this->refresh();
     }
 
-    public function switch(string $roleName): void
+    public function switchRole(string $roleName): void
     {
         $user = Auth::user();
 

@@ -1,77 +1,137 @@
-<div class="flex min-h-full flex-col justify-center py-12 sm:px-6 lg:px-8">
-    <div class="sm:mx-auto sm:w-full sm:max-w-md">
-        <h2 class="mt-6 text-center text-3xl font-bold tracking-tight text-gray-900">
-            {{ config('app.name') }}
-        </h2>
-        <p class="mt-2 text-center text-sm text-gray-600">Silakan masuk ke akun Anda</p>
+<div class="grid lg:grid-cols-2 grow">
+
+    <div class="flex justify-center items-center p-8 lg:p-10 order-2 lg:order-1">
+        <div class="kt-card max-w-[370px] w-full">
+            <form wire:submit="login" class="kt-card-content flex flex-col gap-5 p-10">
+
+                <div class="text-center mb-2.5">
+                    <img class="hidden dark:block min-h-[44px] mx-auto mb-3.5" src="{{ asset('assets/media/app/mini-logo-primary.svg') }}" />
+                    <h3 class="text-lg font-medium text-mono leading-none mb-2.5">
+                        Sign in
+                    </h3>
+                    <div class="flex items-center justify-center font-medium">
+                        <span class="text-sm text-secondary-foreground me-1.5">
+                            Need an account?
+                        </span>
+                        <a class="text-sm link" href="#">
+                            Sign up
+                        </a>
+                    </div>
+                </div>
+                <div class="grid grid-cols-2 gap-2.5">
+                    <a class="kt-btn kt-btn-outline justify-center" href="#">
+                        <img alt="" class="size-3.5 shrink-0"
+                            src="/metronic/tailwind/dist/assets/media/brand-logos/google.svg" />
+                        Use Google
+                    </a>
+                    <a class="kt-btn kt-btn-outline justify-center" href="#">
+                        <img alt="" class="size-3.5 shrink-0 dark:hidden"
+                            src="/metronic/tailwind/dist/assets/media/brand-logos/apple-black.svg" />
+                        <img alt="" class="size-3.5 shrink-0 light:hidden"
+                            src="/metronic/tailwind/dist/assets/media/brand-logos/apple-white.svg" />
+                        Use Apple
+                    </a>
+                </div>
+                <div class="flex items-center gap-2">
+                    <span class="border-t border-border w-full">
+                    </span>
+                    <span class="text-xs text-muted-foreground font-medium uppercase">
+                        Or
+                    </span>
+                    <span class="border-t border-border w-full">
+                    </span>
+                </div>
+                <div class="flex flex-col gap-1">
+                    <label class="kt-form-label font-normal text-mono">Email</label>
+                    <input wire:model="email" type="email" autocomplete="email"
+                        class="kt-input @error('email') border-red-400 @enderror" placeholder="email@contoh.com" />
+                    @error('email')
+                        <p class="text-xs text-red-500">{{ $message }}</p>
+                    @enderror
+                </div>
+
+                <div class="flex flex-col gap-1">
+                    <div class="flex items-center justify-between gap-1">
+                        <label class="kt-form-label font-normal text-mono">
+                            Password
+                        </label>
+                        <a class="text-sm kt-link shrink-0" href="#">
+                            Forgot Password?
+                        </a>
+                    </div>
+                    <div class="kt-input @error('password') border-red-400 @enderror" data-kt-toggle-password="true">
+                        <input wire:model="password" name="user_password" placeholder="Enter Password" type="password"
+                            autocomplete="current-password" />
+                        <button class="kt-btn kt-btn-sm kt-btn-ghost kt-btn-icon bg-transparent! -me-1.5"
+                            data-kt-toggle-password-trigger="true" type="button">
+                            <span class="kt-toggle-password-active:hidden">
+                                <i class="ki-filled ki-eye text-muted-foreground"></i>
+                            </span>
+                            <span class="hidden kt-toggle-password-active:block">
+                                <i class="ki-filled ki-eye-slash text-muted-foreground"></i>
+                            </span>
+                        </button>
+                    </div>
+                    @error('password')
+                        <p class="text-xs text-red-500">{{ $message }}</p>
+                    @enderror
+                </div>
+
+                <label class="kt-label">
+                    <input wire:model="remember" class="kt-checkbox kt-checkbox-sm" type="checkbox" value="1" />
+                    <span class="kt-checkbox-label">Remember me</span>
+                </label>
+
+                <button type="submit" class="kt-btn kt-btn-primary flex justify-center grow">
+                    <span wire:loading.remove wire:target="login">Sign in</span>
+                    <span wire:loading wire:target="login">Processing...</span>
+                </button>
+
+                <!-- <div class="pt-4 border-t border-border">
+                    <p class="text-xs text-center text-muted-foreground mb-3">Demo Akun (password:
+                        <strong>password</strong>)
+                    </p>
+                    <div class="grid grid-cols-2 gap-2 text-xs">
+                        <div class="bg-muted rounded-lg p-2.5">
+                            <span class="font-semibold text-foreground">Admin</span><br>
+                            <span class="text-muted-foreground">admin@example.com</span>
+                        </div>
+                        <div class="bg-muted rounded-lg p-2.5">
+                            <span class="font-semibold text-foreground">Dosen</span><br>
+                            <span class="text-muted-foreground">dosen@example.com</span>
+                        </div>
+                        <div class="bg-muted rounded-lg p-2.5">
+                            <span class="font-semibold text-foreground">Mahasiswa</span><br>
+                            <span class="text-muted-foreground">mahasiswa@example.com</span>
+                        </div>
+                        <div class="bg-muted rounded-lg p-2.5">
+                            <span class="font-semibold text-foreground">Operator</span><br>
+                            <span class="text-muted-foreground">operator@example.com</span>
+                        </div>
+                    </div>
+                </div> -->
+
+            </form>
+        </div>
     </div>
 
-    <div class="mt-8 sm:mx-auto sm:w-full sm:max-w-md">
-        <div class="bg-white py-8 px-4 shadow sm:rounded-lg sm:px-10">
-            <form wire:submit="login" class="space-y-6">
-
-                {{-- Email --}}
-                <div>
-                    <label class="block text-sm font-medium text-gray-700">Email</label>
-                    <div class="mt-1">
-                        <input wire:model="email" type="email" autocomplete="email" class="block w-full rounded-md border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500 sm:text-sm
-                                      @error('email') border-red-300 @enderror
-                                      px-3 py-2 border">
-                        @error('email')
-                            <p class="mt-1 text-sm text-red-600">{{ $message }}</p>
-                        @enderror
-                    </div>
+    <div
+        class="lg:rounded-xl lg:border lg:border-border lg:m-5 order-1 lg:order-2 bg-top xl:bg-cover bg-no-repeat branded-bg">
+        <div class="flex flex-col p-8 lg:p-16 gap-4">
+            <div class="flex flex-col gap-3">
+                <h3 class="text-2xl font-semibold text-mono">
+                    Portal Akses Aman
+                </h3>
+                <div class="text-base font-medium text-secondary-foreground">
+                    Gerbang autentikasi yang andal untuk memastikan
+                    <br />
+                    akses pengguna yang
+                    <span class="text-mono font-semibold">aman dan efisien</span>
+                    <br />
+                    ke antarmuka dashboard.
                 </div>
-
-                {{-- Password --}}
-                <div>
-                    <label class="block text-sm font-medium text-gray-700">Password</label>
-                    <div class="mt-1">
-                        <input wire:model="password" type="password" autocomplete="current-password" class="block w-full rounded-md border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500 sm:text-sm
-                                      @error('password') border-red-300 @enderror
-                                      px-3 py-2 border">
-                        @error('password')
-                            <p class="mt-1 text-sm text-red-600">{{ $message }}</p>
-                        @enderror
-                    </div>
-                </div>
-
-                {{-- Remember me --}}
-                <div class="flex items-center justify-between">
-                    <div class="flex items-center">
-                        <input wire:model="remember" id="remember" type="checkbox"
-                            class="h-4 w-4 rounded border-gray-300 text-indigo-600 focus:ring-indigo-500">
-                        <label for="remember" class="ml-2 block text-sm text-gray-900">Ingat saya</label>
-                    </div>
-                </div>
-
-                <div>
-                    <button type="submit"
-                        class="flex w-full justify-center rounded-md border border-transparent bg-indigo-600 py-2 px-4 text-sm font-medium text-white shadow-sm hover:bg-indigo-700 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:ring-offset-2">
-                        <span wire:loading.remove>Masuk</span>
-                        <span wire:loading>Memproses...</span>
-                    </button>
-                </div>
-            </form>
-
-            <div class="mt-6 border-t border-gray-200 pt-4">
-                <p class="text-xs text-center text-gray-500">Demo Akun:</p>
-                <div class="mt-2 grid grid-cols-2 gap-2 text-xs text-gray-600">
-                    <div class="bg-gray-50 p-2 rounded">
-                        <strong>Admin:</strong><br>admin@example.com
-                    </div>
-                    <div class="bg-gray-50 p-2 rounded">
-                        <strong>Dosen:</strong><br>dosen@example.com
-                    </div>
-                    <div class="bg-gray-50 p-2 rounded">
-                        <strong>Mahasiswa:</strong><br>mahasiswa@example.com
-                    </div>
-                    <div class="bg-gray-50 p-2 rounded">
-                        <strong>Operator:</strong><br>operator@example.com
-                    </div>
-                </div>
-                <p class="mt-2 text-xs text-center text-gray-400">Password semua akun: <strong>password</strong></p>
             </div>
         </div>
     </div>
+
 </div>

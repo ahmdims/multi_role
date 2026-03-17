@@ -1,16 +1,15 @@
-<div class="px-4 sm:px-0">
+<div class="kt-container-fluid pb-7.5">
     {{-- Header --}}
-    <div class="mb-6 flex items-center justify-between">
+    <div class="mb-7 flex items-center justify-between">
         <div>
-            <h1 class="text-2xl font-bold text-gray-900">Role & Izin</h1>
-            <p class="text-sm text-gray-500 mt-1">
+            <h1 class="text-xl font-semibold text-mono">Role & Izin</h1>
+            <p class="text-sm text-muted-foreground mt-1">
                 Kelola role dan hak akses pengguna &mdash;
-                <span class="font-medium text-indigo-600">{{ $myLevelLabel }}</span>
+                <span class="font-medium text-primary">{{ $myLevelLabel }}</span>
             </p>
         </div>
-        <button wire:click="create"
-            class="inline-flex items-center rounded-md bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-700">
-            + Tambah Role
+        <button wire:click="create" class="kt-btn kt-btn-primary">
+            <i class="ki-filled ki-plus"></i> Tambah Role
         </button>
     </div>
 
@@ -40,7 +39,7 @@
                                     <tr class="{{ $roleName === auth()->user()->getRoleNames()->first() ? 'bg-indigo-50' : '' }}">
                                         <td class="px-6 py-3 whitespace-nowrap">
                                             <span class="inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-bold
-                                                {{ $level >= 100 ? 'bg-red-100 text-red-700'
+                                                                {{ $level >= 100 ? 'bg-red-100 text-red-700'
                         : ($level >= 75 ? 'bg-orange-100 text-orange-700'
                             : ($level >= 50 ? 'bg-green-100 text-green-700'
                                 : 'bg-blue-100 text-blue-700')) }}">
@@ -85,7 +84,7 @@
                         <div class="flex items-center gap-2 flex-1 min-w-0">
                             <h3 class="text-lg font-semibold text-gray-900 capitalize truncate">{{ $role->name }}</h3>
                             <span class="flex-shrink-0 text-xs rounded-full px-2 py-0.5 font-bold
-                                {{ $roleLvl >= 100 ? 'bg-red-100 text-red-700'
+                                    {{ $roleLvl >= 100 ? 'bg-red-100 text-red-700'
             : ($roleLvl >= 75 ? 'bg-orange-100 text-orange-700'
                 : ($roleLvl >= 50 ? 'bg-green-100 text-green-700'
                     : 'bg-blue-100 text-blue-700')) }}">
