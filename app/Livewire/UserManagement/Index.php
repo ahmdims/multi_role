@@ -2,6 +2,7 @@
 
 namespace App\Livewire\UserManagement;
 
+use App\Helpers\RoleHierarchy;
 use App\Models\User;
 use Illuminate\Support\Facades\Hash;
 use Livewire\Component;
@@ -54,6 +55,34 @@ class Index extends Component
         'selectedRole.required' => 'Role wajib dipilih.',
     ];
 
+    // -------------------------------------------------------------------------
+    // Helpers: ambil role & daftar role yang boleh dikelola user saat ini
+    // -------------------------------------------------------------------------
+
+    private function currentUserRole(): string
+    {
+        return auth()->user()->getRoleNames()->first() ?? '';
+    }
+
+    private function manageableRoles(): array
+    {
+        return RoleHierarchy::getLowerRoles($this->currentUserRole());
+    }
+
+    /**
+     * Periksa apakah pengguna saat ini boleh mengelola $user.
+     * Kembalikan false jika target memiliki level ≥ level pengelola.
+     */
+    private function canManageUser(User $user): bool
+    {
+        $targetRole = $user->getRoleNames()->first() ?? '';
+        return RoleHierarchy::canManage($this->currentUserRole(), $targetRole);
+    }
+
+    // -------------------------------------------------------------------------
+    // Pagination reset
+    // -------------------------------------------------------------------------
+
     public function updatingSearch(): void
     {
         $this->resetPage();
@@ -64,8 +93,17 @@ class Index extends Component
         $this->resetPage();
     }
 
+    // -------------------------------------------------------------------------
+    // CRUD actions dengan penjagaan hierarki
+    // -------------------------------------------------------------------------
+
     public function create(): void
     {
+        if (empty($this->manageableRoles())) {
+            session()->flash('error', 'Anda tidak memiliki izin untuk membuat pengguna baru.');
+            return;
+        }
+
         $this->reset(['editingId', 'name', 'email', 'password', 'selectedRole', 'isActive']);
         $this->isActive = true;
         $this->showModal = true;
@@ -74,6 +112,13 @@ class Index extends Component
     public function edit(int $id): void
     {
         $user = User::findOrFail($id);
+
+        // Cegah edit pengguna dengan role sama atau lebih tinggi
+        if (!$this->canManageUser($user)) {
+            session()->flash('error', 'Anda tidak dapat mengedit pengguna dengan role yang sama atau lebih tinggi dari Anda.');
+            return;
+        }
+
         $this->editingId = $user->id;
         $this->name = $user->name;
         $this->email = $user->email;
@@ -87,17 +132,43 @@ class Index extends Component
     {
         $this->validate();
 
+        $currentRole = $this->currentUserRole();
+        $assignedRole = $this->selectedRole;
+
+        // Cegah penetapan role yang setara atau lebih tinggi dari pengelola
+        if (!RoleHierarchy::canManage($currentRole, $assignedRole)) {
+            $this->addError(
+                'selectedRole',
+                sprintf(
+                    'Anda tidak dapat menetapkan role "%s". Anda hanya boleh menetapkan role dengan level di bawah Anda (%s).',
+                    $assignedRole,
+                    RoleHierarchy::getLevelLabel($currentRole)
+                )
+            );
+            return;
+        }
+
         if ($this->editingId) {
             $user = User::findOrFail($this->editingId);
+
+            // Validasi ulang: target masih di bawah level pengelola?
+            if (!$this->canManageUser($user)) {
+                session()->flash('error', 'Anda tidak dapat mengubah pengguna ini.');
+                $this->showModal = false;
+                return;
+            }
+
             $user->update([
                 'name' => $this->name,
                 'email' => $this->email,
                 'is_active' => $this->isActive,
             ]);
+
             if ($this->password) {
                 $user->update(['password' => Hash::make($this->password)]);
             }
-            $user->syncRoles([$this->selectedRole]);
+
+            $user->syncRoles([$assignedRole]);
             session()->flash('success', 'Pengguna berhasil diperbarui.');
         } else {
             $user = User::create([
@@ -106,7 +177,7 @@ class Index extends Component
                 'password' => Hash::make($this->password),
                 'is_active' => $this->isActive,
             ]);
-            $user->assignRole($this->selectedRole);
+            $user->assignRole($assignedRole);
             session()->flash('success', 'Pengguna berhasil ditambahkan.');
         }
 
@@ -116,6 +187,14 @@ class Index extends Component
 
     public function confirmDelete(int $id): void
     {
+        $user = User::findOrFail($id);
+
+        // Cegah hapus pengguna dengan role sama atau lebih tinggi
+        if (!$this->canManageUser($user)) {
+            session()->flash('error', 'Anda tidak dapat menghapus pengguna dengan role yang sama atau lebih tinggi dari Anda.');
+            return;
+        }
+
         $this->deletingId = $id;
         $this->showDeleteModal = true;
     }
@@ -123,6 +202,14 @@ class Index extends Component
     public function delete(): void
     {
         $user = User::findOrFail($this->deletingId);
+
+        // Validasi ulang sebelum eksekusi hapus
+        if (!$this->canManageUser($user)) {
+            session()->flash('error', 'Anda tidak dapat menghapus pengguna ini.');
+            $this->showDeleteModal = false;
+            return;
+        }
+
         $user->delete();
         session()->flash('success', 'Pengguna berhasil dihapus.');
         $this->showDeleteModal = false;
@@ -132,13 +219,32 @@ class Index extends Component
     public function toggleActive(int $id): void
     {
         $user = User::findOrFail($id);
+
+        // Cegah pengubahan status pengguna dengan role sama atau lebih tinggi
+        if (!$this->canManageUser($user)) {
+            session()->flash('error', 'Anda tidak dapat mengubah status pengguna dengan role yang sama atau lebih tinggi dari Anda.');
+            return;
+        }
+
         $user->update(['is_active' => !$user->is_active]);
         session()->flash('success', 'Status pengguna berhasil diubah.');
     }
 
+    // -------------------------------------------------------------------------
+    // Render: filter daftar & role berdasarkan hierarki
+    // -------------------------------------------------------------------------
+
     public function render()
     {
+        $lowerRoles = $this->manageableRoles();
+
+        // Hanya tampilkan pengguna dengan role LEBIH RENDAH dari pengelola
         $users = User::with('roles')
+            ->when(
+                !empty($lowerRoles),
+                fn($q) => $q->whereHas('roles', fn($r) => $r->whereIn('name', $lowerRoles)),
+                fn($q) => $q->whereNull('id') // tidak ada role di bawah → daftar kosong
+            )
             ->when($this->search, fn($q) => $q->where(
                 fn($q) =>
                 $q->where('name', 'like', "%{$this->search}%")
@@ -149,9 +255,15 @@ class Index extends Component
             ->latest()
             ->paginate(10);
 
+        // Hanya tampilkan role yang boleh ditetapkan (lebih rendah dari pengelola)
+        $manageableRoles = Role::whereIn('name', $lowerRoles)->get();
+
         return view('livewire.user-management.index', [
             'users' => $users,
-            'roles' => Role::all(),
+            'roles' => $manageableRoles,
+            'currentUserRole' => $this->currentUserRole(),
+            'myLevel' => RoleHierarchy::getLevel($this->currentUserRole()),
+            'myLevelLabel' => RoleHierarchy::getLevelLabel($this->currentUserRole()),
         ])->layout('layouts.app');
     }
 }

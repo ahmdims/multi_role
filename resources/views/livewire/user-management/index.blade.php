@@ -3,7 +3,10 @@
     <div class="mb-6 flex items-center justify-between">
         <div>
             <h1 class="text-2xl font-bold text-gray-900">Manajemen Pengguna</h1>
-            <p class="text-sm text-gray-500 mt-1">Kelola seluruh pengguna sistem</p>
+            <p class="text-sm text-gray-500 mt-1">
+                Kelola pengguna sistem &mdash;
+                <span class="font-medium text-indigo-600">{{ $myLevelLabel }}</span>
+            </p>
         </div>
         @can('user.create')
             <button wire:click="create"
@@ -11,6 +14,33 @@
                 + Tambah Pengguna
             </button>
         @endcan
+    </div>
+
+    {{-- Hierarchy Info Banner --}}
+    <div class="mb-4 rounded-lg border border-amber-200 bg-amber-50 p-4">
+        <div class="flex items-start gap-3">
+            <span class="text-amber-500 mt-0.5">&#9432;</span>
+            <div class="text-sm text-amber-800">
+                <p class="font-medium">Pembatasan Hierarki Role</p>
+                <p class="mt-1">
+                    Sebagai <strong class="capitalize">{{ $currentUserRole }}</strong> (level {{ $myLevel }}),
+                    Anda hanya dapat melihat, membuat, mengubah, dan menghapus pengguna dengan
+                    role di <strong>bawah</strong> level Anda.
+                    Pengguna dengan role yang sama atau lebih tinggi tidak ditampilkan dan tidak dapat dikelola.
+                </p>
+                @if($roles->isNotEmpty())
+                    <p class="mt-1">
+                        Role yang dapat Anda kelola:
+                        @foreach($roles as $r)
+                            <span
+                                class="inline-flex items-center rounded px-1.5 py-0.5 text-xs font-medium bg-amber-200 text-amber-900 capitalize">{{ $r->name }}</span>
+                        @endforeach
+                    </p>
+                @else
+                    <p class="mt-1 font-medium text-amber-900">Tidak ada role di bawah level Anda.</p>
+                @endif
+            </div>
+        </div>
     </div>
 
     {{-- Filters --}}
@@ -44,6 +74,8 @@
                     <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Email
                     </th>
                     <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Role</th>
+                    <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Level
+                    </th>
                     <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Status
                     </th>
                     <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Aksi</th>
@@ -51,6 +83,10 @@
             </thead>
             <tbody class="bg-white divide-y divide-gray-200">
                 @forelse($users as $user)
+                    @php
+                        $userRole = $user->roles->first()?->name ?? '';
+                        $userLevel = \App\Helpers\RoleHierarchy::getLevel($userRole);
+                    @endphp
                     <tr>
                         <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
                             {{ $loop->iteration + ($users->currentPage() - 1) * $users->perPage() }}</td>
@@ -66,15 +102,18 @@
                         <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500">{{ $user->email }}</td>
                         <td class="px-6 py-4 whitespace-nowrap">
                             @foreach($user->roles as $role)
-                                <span class="inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium
+                                <span class="inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium capitalize
                                     @if($role->name === 'admin') bg-red-100 text-red-800
                                     @elseif($role->name === 'dosen') bg-green-100 text-green-800
                                     @elseif($role->name === 'mahasiswa') bg-blue-100 text-blue-800
                                     @else bg-yellow-100 text-yellow-800
-                                    @endif capitalize">
+                                    @endif">
                                     {{ $role->name }}
                                 </span>
                             @endforeach
+                        </td>
+                        <td class="px-6 py-4 whitespace-nowrap">
+                            <span class="text-xs text-gray-400">Lv.{{ $userLevel }}</span>
                         </td>
                         <td class="px-6 py-4 whitespace-nowrap">
                             <button wire:click="toggleActive({{ $user->id }})"
@@ -96,8 +135,8 @@
                     </tr>
                 @empty
                     <tr>
-                        <td colspan="6" class="px-6 py-10 text-center text-sm text-gray-500">
-                            Tidak ada data pengguna.
+                        <td colspan="7" class="px-6 py-10 text-center text-sm text-gray-500">
+                            Tidak ada data pengguna yang dapat Anda kelola.
                         </td>
                     </tr>
                 @endforelse
@@ -117,9 +156,13 @@
                 <div
                     class="relative transform overflow-hidden rounded-lg bg-white text-left shadow-xl transition-all sm:my-8 sm:w-full sm:max-w-lg">
                     <div class="bg-white px-4 pt-5 pb-4 sm:p-6">
-                        <h3 class="text-lg font-medium text-gray-900 mb-4">
+                        <h3 class="text-lg font-medium text-gray-900 mb-1">
                             {{ $editingId ? 'Edit Pengguna' : 'Tambah Pengguna' }}
                         </h3>
+                        {{-- Hierarchy note in modal --}}
+                        <p class="text-xs text-amber-600 mb-4">
+                            &#9432; Role yang tersedia hanya role dengan level di bawah Anda (Lv.{{ $myLevel }}).
+                        </p>
                         <form wire:submit="save" class="space-y-4">
                             <div>
                                 <label class="block text-sm font-medium text-gray-700">Nama Lengkap</label>
@@ -142,12 +185,17 @@
                                 @error('password') <p class="mt-1 text-xs text-red-600">{{ $message }}</p> @enderror
                             </div>
                             <div>
-                                <label class="block text-sm font-medium text-gray-700">Role</label>
+                                <label class="block text-sm font-medium text-gray-700">
+                                    Role
+                                    <span class="text-xs text-gray-400 font-normal ml-1">(hanya role di bawah level
+                                        Anda)</span>
+                                </label>
                                 <select wire:model="selectedRole"
                                     class="mt-1 block w-full rounded-md border border-gray-300 px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none focus:ring-1 focus:ring-indigo-500">
                                     <option value="">Pilih Role</option>
                                     @foreach($roles as $role)
-                                        <option value="{{ $role->name }}">{{ ucfirst($role->name) }}</option>
+                                        @php $lvl = \App\Helpers\RoleHierarchy::getLevel($role->name); @endphp
+                                        <option value="{{ $role->name }}">{{ ucfirst($role->name) }} (Lv.{{ $lvl }})</option>
                                     @endforeach
                                 </select>
                                 @error('selectedRole') <p class="mt-1 text-xs text-red-600">{{ $message }}</p> @enderror
@@ -202,3 +250,5 @@
         </div>
     @endif
 </div>
+class="inline-flex items-center rounded-md bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-700">
++ Tambah Pengguna
